@@ -1,3 +1,4 @@
+import { ReturnsEmailText } from '../components/ReturnsContact';
 import { useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { C, F } from '../../theme';
@@ -56,7 +57,7 @@ export function Faq() {
       <section aria-label={lang === 'pt' ? 'Respostas a perguntas frequentes' : 'Frequently asked question answers'} style={{ borderTop: `1px solid ${C.rule}` }}>
         {entries.map((entry, index) => (
           <Disclosure key={entry.question} id={`faq-answer-${index}`} heading={entry.question} open={openEntries.has(index)} onToggle={() => setOpenEntries(current => { const next = new Set(current); if (next.has(index)) next.delete(index); else next.add(index); return next; })}>
-              <p style={{ margin: 0 }}>{entry.answer}</p>
+              <p style={{ margin: 0 }}><ReturnsEmailText text={entry.answer} /></p>
               {entry.link && (
                 <Link to={entry.link.to} style={{ display: 'inline-block', marginTop: 10, color: C.goldDeep, fontWeight: 800 }}>
                   {entry.link.label}

@@ -1,3 +1,4 @@
+import { RETURNS_EMAIL } from '../../lib/returnsContact';
 import type { ReactNode } from 'react';
 import { ZygoLink } from './ZygoLink';
 import { AppyPayLink } from './AppyPayLink';
@@ -60,6 +61,7 @@ export function Footer() {
           <div style={{ fontSize: 12, color: C.inkSoft, lineHeight: 1.6, maxWidth: 260 }}>{t('footerAbout', lang)}</div>
           <div style={{ display: 'flex', flexDirection: 'column', gap: 8, marginTop: 16 }}>
             <ContactLink href="mailto:support@usemewithstyle.shop" label={lang === 'pt' ? 'Apoio' : 'Support'} email="support@usemewithstyle.shop" />
+            <ContactLink href={`mailto:${RETURNS_EMAIL}`} label={lang === 'pt' ? 'Trocas e devoluções' : 'Returns & exchanges'} email={RETURNS_EMAIL} />
             <ContactLink href="mailto:legal@usemewithstyle.shop" label={lang === 'pt' ? 'Legal e privacidade' : 'Legal and privacy'} email="legal@usemewithstyle.shop" />
           </div>
         </div>

@@ -1,3 +1,4 @@
+import { ReturnsContact } from '../components/ReturnsContact';
 import { ZygoLink } from '../components/ZygoLink';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
@@ -545,6 +546,7 @@ export function ProductDetail() {
               {returnsOpen ? (
                 <div id="product-returns-details" style={{ padding: '0 0 2px', color: C.inkSoft, fontSize: 12, lineHeight: 1.5 }}>
                   {product.returnNote || (product.returnEligible ? t('fourteenDays', lang) : (lang === 'pt' ? 'Este artigo não é elegível para devolução.' : 'This item is not eligible for return.'))}
+                  <ReturnsContact />
                 </div>
               ) : null}
             </div>

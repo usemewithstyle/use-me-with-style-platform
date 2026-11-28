@@ -1,5 +1,6 @@
+import { ContactForm } from '../components/ContactForm';
 import { useEffect, useRef, useState, type FormEvent } from 'react';
-import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
+import { Link, useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { AlertTriangle, Check, Clock3 } from 'lucide-react';
 import { C, F, t } from '../../theme';
 import { useApp } from '../../state/AppContext';
@@ -47,10 +48,12 @@ const ALL_STATUS_LABEL_KEY: Record<string, string> = {
 export function ConfirmationLookup() {
   const { lang, market, dispatchCart } = useApp();
   const navigate = useNavigate();
+  const location = useLocation();
+  const contactEmail: string = location.state?.contactEmail || '';
   const { orderNumber: routeOrderNumber } = useParams<{ orderNumber: string }>();
   const [searchParams] = useSearchParams();
   const linkedOrderNumber = searchParams.get('order')?.trim() ?? '';
-  const linkedEmail = searchParams.get('email')?.trim() ?? '';
+  const linkedEmail = contactEmail || searchParams.get('email')?.trim() || '';
   const [orderNumber, setOrderNumber] = useState(routeOrderNumber ?? linkedOrderNumber);
   // Recovered synchronously (not in an effect, so there's no first-frame
   // flash of the wrong hero) from whatever Checkout stashed right before the
@@ -70,6 +73,18 @@ export function ConfirmationLookup() {
   const lookedUpEmail = useRef(autoEmail ?? '');
   const [autoPolling, setAutoPolling] = useState(Boolean(autoEmail));
   const clearedAutoEmailRef = useRef(false);
+
+  useEffect(() => {
+    if (!routeOrderNumber || !contactEmail || autoEmail) return;
+    let cancelled = false;
+    lookupOrder(routeOrderNumber, contactEmail).then(order => {
+      if (!cancelled && order) {
+        setResult(order);
+        lookedUpEmail.current = contactEmail;
+      }
+    }).catch(() => { /* The lookup form remains available for retry. */ });
+    return () => { cancelled = true; };
+  }, [routeOrderNumber, contactEmail, autoEmail]);
 
   // Cart is cleared here, once we've actually landed on a real order
   // confirmation -- not from Checkout before navigating here. Checkout has
@@ -320,6 +335,8 @@ export function ConfirmationLookup() {
           </div>
         )}
 
+
+        {routeOrderNumber && !resolvedOrder && heroKind === 'confirmed' && <ContactForm orderNumber={routeOrderNumber} email={email} returnsOnly />}
         {routeOrderNumber ? (
           <h2 style={{ fontFamily: F.display, fontSize: 22, color: C.ink, fontWeight: 800, margin: '0 0 4px' }}>{t('trackAnotherOrder', lang)}</h2>
         ) : (
@@ -330,14 +347,17 @@ export function ConfirmationLookup() {
         <form onSubmit={handleSubmit} style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
           <label style={{ display: 'grid', gap: 5, textAlign: 'left', color: C.inkSoft, fontSize: 11 }}>
             <span>{t('orderNumber', lang)}</span>
+            <span style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+              <span aria-hidden="true" style={{ fontSize: 14 }}>#{market}-</span>
             <input className="ump-form-control"
-            value={orderNumber}
-            onChange={(e) => setOrderNumber(e.target.value)}
-            placeholder={t('orderNumber', lang)}
+            value={orderNumber.replace(/^#?(AO|PT)-/i, '')}
+            onChange={(e) => setOrderNumber(`${market}-${e.target.value.replace(/^#?(AO|PT)-/i, '')}`)}
+            placeholder="123456"
             required
             style={{ padding: '10px 12px', fontSize: 13, border: `1px solid ${C.fieldBorder}`, borderRadius: 6, background: C.paper }}
               aria-label={t('orderNumber', lang)}
             />
+            </span>
           </label>
           <label style={{ display: 'grid', gap: 5, textAlign: 'left', color: C.inkSoft, fontSize: 11 }}>
             <span>{t('email', lang)}</span>
@@ -409,10 +429,41 @@ export function ConfirmationLookup() {
                 </a>
               </div>
             )}
+            <OrderDetails order={result} />
+            <ContactForm key={result.orderNumber} order={result} email={result.customerEmail || email} returnsOnly />
             {/* Phase 2: restore return history and CustomerReturnForm here. */}
           </div>
         )}
       </div>
     </div>
   );
+}
+
+function OrderDetails({ order }: { order: PublicOrderStatus }) {
+  const { lang } = useApp();
+  const pt = lang === 'pt';
+  const money = (amount: number | undefined) => new Intl.NumberFormat(pt ? 'pt-PT' : 'en-GB', {
+    style: 'currency', currency: order.currency === 'EUR' ? 'EUR' : 'AOA',
+    maximumFractionDigits: order.currency === 'EUR' ? 2 : 0,
+  }).format(amount ?? 0);
+  const paymentLabels: Record<string, string> = {
+    multicaixa_express: 'Multicaixa Express', stripe: pt ? 'Cartão' : 'Card', paypal: 'PayPal',
+    manual_whatsapp: pt ? 'Coordenado por WhatsApp' : 'Arranged through WhatsApp', mbway: 'MB WAY',
+  };
+  return <section style={{ marginTop: 20, textAlign: 'left', fontSize: 13, lineHeight: 1.6 }}>
+    <h2 style={{ fontSize: 18 }}>{pt ? 'Detalhes da encomenda' : 'Order details'}</h2>
+    <p>{order.customerName} · {order.customerEmail}</p>
+    {order.createdAt && <p>{new Date(order.createdAt).toLocaleDateString(pt ? 'pt-PT' : 'en-GB')}</p>}
+    {(order.items ?? []).map(item => <div key={item.id} style={{ borderTop: `1px solid ${C.rule}`, padding: '10px 0' }}>
+      <strong>{item.productName}</strong><div>{[item.size, item.color].filter(Boolean).join(' · ')} × {item.qty}</div>
+      <div>{money(item.unitPrice * item.qty)}</div>
+    </div>)}
+    <p>{pt ? 'Subtotal' : 'Subtotal'} · {money(order.subtotal)}<br />
+      {Boolean(order.discountAmount) && <>{pt ? 'Desconto' : 'Discount'} · −{money(order.discountAmount)}<br /></>}
+      {pt ? 'Envio' : 'Shipping'} · {money(order.shippingCost)}<br />
+      <strong>Total · {money(order.total)}</strong></p>
+    <h3>{pt ? 'Entrega' : 'Delivery'}</h3>
+    <p>{[order.address, order.addressLine2, order.postalCode, order.city, order.country].filter(Boolean).join(', ')}</p>
+    <p>{pt ? 'Pagamento' : 'Payment'} · {paymentLabels[order.paymentMethod || ''] || order.paymentMethod} · {({ paid: pt ? 'Pago' : 'Paid', pending: pt ? 'Pendente' : 'Pending', failed: pt ? 'Falhou' : 'Failed', refunded: pt ? 'Reembolsado' : 'Refunded' } as Record<string, string>)[order.paymentStatus || 'pending'] || order.paymentStatus}</p>
+  </section>;
 }

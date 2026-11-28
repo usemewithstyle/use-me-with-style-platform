@@ -495,7 +495,12 @@ export type ApiOrder = CreateOrderInput & {
 export type PublicOrderStatus = Pick<
   ApiOrder,
   'orderNumber' | 'status' | 'paymentStatus' | 'total' | 'currency' | 'deliveryRegion' | 'cttTrackingCode' | 'updatedAt'
-> & { paymentRetry?: AppyPayAttemptAccess | null; trackingProvider?: 'ctt' | 'zygo'; trackingUrl?: string | null; returns?: Array<Pick<ApiReturn, 'returnNumber' | 'status' | 'resolution' | 'approvedAmount' | 'currency' | 'updatedAt'>> };
+> & {
+  customerName?: string; customerEmail?: string; createdAt?: string;
+  address?: string; addressLine2?: string; city?: string; country?: string; postalCode?: string;
+  paymentMethod?: string; deliveryMethod?: string; subtotal?: number; shippingCost?: number; discountAmount?: number;
+  items?: Array<{ id: string; productName: string; qty: number; size?: string; color?: string; unitPrice: number }>;
+  paymentRetry?: AppyPayAttemptAccess | null; trackingProvider?: 'ctt' | 'zygo'; trackingUrl?: string | null; returns?: Array<Pick<ApiReturn, 'returnNumber' | 'status' | 'resolution' | 'approvedAmount' | 'currency' | 'updatedAt'>> };
 
 export type ApiReturnItem = {
   orderItemId: string; product: string | number; productName: string; variantId?: string; colorId?: string;
@@ -1256,7 +1261,7 @@ export async function lookupOrder(orderNumber: string, email: string): Promise<P
  * keeps working unchanged if a caller doesn't pass it (CMS defaults to
  * 'pt').
  */
-export async function submitContactMessage(input: { name: string; email: string; phone?: string; orderNumber?: string; message: string; lang?: 'pt' | 'en' }): Promise<void> {
+export async function submitContactMessage(input: { name: string; email: string; phone?: string; orderNumber?: string; topic?: 'support' | 'returns' | 'legal'; article?: string; message: string; lang?: 'pt' | 'en' }): Promise<void> {
   await request<{ ok: true }>('/contact', {
     method: 'POST',
     body: JSON.stringify(input),

@@ -39,7 +39,7 @@ const PRODUCT = {
   availablePT: true,
 };
 
-const MARKET_SETTINGS = {
+export const MARKET_SETTINGS = {
   angolaPaymentLive: true,
   angolaBankTransferInstructionsPT: '',
   angolaBankTransferInstructionsEN: '',

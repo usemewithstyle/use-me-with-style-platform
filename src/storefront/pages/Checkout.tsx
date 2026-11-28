@@ -1045,7 +1045,7 @@ export function Checkout() {
         if (whatsappWindow) whatsappWindow.location.href = whatsapp.url;
         else window.open(whatsapp.url, '_blank', 'noopener,noreferrer');
       }
-      navigate(`/encomenda-confirmada/${order.orderNumber}`);
+      navigate(`/encomenda-confirmada/${order.orderNumber}`, { state: { contactEmail: form.email } });
     } catch (err) {
       whatsappWindow?.close();
       console.error('Order/payment creation failed', err);
@@ -1068,7 +1068,7 @@ export function Checkout() {
     // the source. Clearing the cart from Checkout at all was the actual
     // mistake -- moving it to the destination page sidesteps the race
     // entirely, since by the time it runs, Checkout is already unmounted.
-    navigate(`/encomenda-confirmada/${orderNumber}`);
+    navigate(`/encomenda-confirmada/${orderNumber}`, { state: { contactEmail: form.email } });
   };
 
   /** PayPal's button fires its own createOrder callback on click, outside

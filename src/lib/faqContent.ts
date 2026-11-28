@@ -1,3 +1,4 @@
+import { RETURNS_POLICY_PATH, withReturnsEmail } from './returnsContact.ts';
 import type { MarketSettings, StorefrontContent } from './api';
 import type { Market } from '../state/AppContext';
 import type { Lang } from '../theme';
@@ -57,7 +58,7 @@ export function buildFaqEntries(market: Market, lang: Lang, settings: MarketSett
         const linkPath = entry.linkPath?.trim();
         return {
           question,
-          answer,
+          answer: linkPath === RETURNS_POLICY_PATH && answer ? withReturnsEmail(answer, lang) : answer,
           ...(linkPath?.startsWith('/') && linkLabel ? { link: { to: linkPath, label: linkLabel } } : {}),
         };
       })
@@ -101,15 +102,15 @@ export function buildFaqEntries(market: Market, lang: Lang, settings: MarketSett
     },
     {
       question: lang === 'pt' ? 'Posso trocar ou devolver um artigo?' : 'Can I exchange or return an item?',
-      answer: market === 'AO'
+      answer: withReturnsEmail(market === 'AO'
         ? (lang === 'pt'
           ? 'Em Angola, comunique qualquer pedido de troca no prazo máximo de 14 dias após receber a encomenda. A elegibilidade, o estado exigido do artigo, os custos e as exceções constam da política completa.'
           : 'In Angola, tell us about an exchange request within 14 days of receiving the order. Eligibility, required item condition, costs, and exceptions are explained in the full policy.')
         : (lang === 'pt'
           ? 'Em Portugal, as compras online dispõem do prazo legal indicado na nossa política para comunicar a intenção de devolução. O artigo deve cumprir as condições descritas na política completa.'
-          : 'In Portugal, online purchases have the legal period stated in our policy to notify us of an intended return. The item must meet the conditions described in the full policy.'),
+          : 'In Portugal, online purchases have the legal period stated in our policy to notify us of an intended return. The item must meet the conditions described in the full policy.'), lang),
       link: {
-        to: '/ajuda#devolucoes',
+        to: RETURNS_POLICY_PATH,
         label: lang === 'pt' ? 'Ler a política de trocas e devoluções' : 'Read the returns and exchanges policy',
       },
     },

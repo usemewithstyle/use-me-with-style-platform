@@ -1,9 +1,12 @@
-import { useEffect, useState, type FormEvent } from 'react';
+import { ContactForm } from '../components/ContactForm';
+import { withReturnsEmail } from '../../lib/returnsContact';
+import { ReturnsEmailText } from '../components/ReturnsContact';
+import { useEffect, useState } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import { ChevronDown, Mail, Search } from 'lucide-react';
 import { C, F, t, pickBilingual } from '../../theme';
 import { useApp } from '../../state/AppContext';
-import { fetchMarketSettings, submitContactMessage, type MarketSettings } from '../../lib/api';
+import { fetchMarketSettings, type MarketSettings } from '../../lib/api';
 
 // Minimal Phase 1 placeholder -- the Figma inventory names "Help" as a
 // bottom-nav destination but doesn't design its content in the high-fidelity
@@ -70,7 +73,7 @@ function AccordionSection({
         <div style={{ display: 'flex', flexDirection: 'column', gap: 12, paddingBottom: 20, textAlign: 'left' }}>
           {(text ?? '').split(/\n{2,}/).map((paragraph, i) => (
             <p key={i} style={{ fontSize: 12.5, color: C.inkSoft, lineHeight: 1.65, margin: 0 }}>
-              {paragraph}
+              <ReturnsEmailText text={paragraph} />
             </p>
           ))}
         </div>
@@ -78,15 +81,6 @@ function AccordionSection({
     </div>
   );
 }
-
-const inputStyle = {
-  padding: '10px 12px',
-  fontSize: 16,
-  border: `1px solid ${C.fieldBorder}`,
-  borderRadius: 6,
-  background: C.paper,
-  fontFamily: 'inherit',
-} as const;
 
 export function Help() {
   const { lang, market } = useApp();
@@ -108,39 +102,6 @@ export function Help() {
       else next.add(key);
       return next;
     });
-
-  const [contactName, setContactName] = useState('');
-  const [contactEmail, setContactEmail] = useState('');
-  const [contactPhone, setContactPhone] = useState('');
-  const [contactOrder, setContactOrder] = useState('');
-  const [contactMessage, setContactMessage] = useState('');
-  const [sendState, setSendState] = useState<'idle' | 'sending' | 'sent' | 'error'>('idle');
-
-  const handleContactSubmit = async (e: FormEvent) => {
-    e.preventDefault();
-    setSendState('sending');
-    try {
-      await submitContactMessage({
-        name: contactName.trim(),
-        email: contactEmail.trim(),
-        phone: contactPhone.trim(),
-        orderNumber: contactOrder.trim(),
-        message: contactMessage.trim(),
-        // Decides the language of the auto-reply the CMS sends back, not
-        // just the internal team notification (which stays PT-only).
-        lang,
-      });
-      setSendState('sent');
-      setContactName('');
-      setContactEmail('');
-      setContactPhone('');
-      setContactOrder('');
-      setContactMessage('');
-    } catch (err) {
-      console.error('Contact form submit failed', err);
-      setSendState('error');
-    }
-  };
 
   useEffect(() => {
     let cancelled = false;
@@ -220,93 +181,13 @@ export function Help() {
         <AccordionSection
           id="devolucoes"
           heading={t('returnsPolicyHeading', lang)}
-          text={returnsText}
+          text={returnsText ? withReturnsEmail(returnsText, lang) : t('returnsPolicyUnavailable', lang)}
           loading={loading}
           open={openSections.has('returns')}
           onToggle={() => toggleSection('returns')}
         />
       </div>
-      {!loading && !returnsText && (
-        <div style={{ marginTop: 20, paddingTop: 20, borderTop: `1px solid ${C.rule}`, fontSize: 12.5, color: C.inkSoft, textAlign: 'center' }}>
-          {t('returnsPolicyUnavailable', lang)}
-        </div>
-      )}
-
-      <div style={{ marginTop: 32, paddingTop: 32, borderTop: `1px solid ${C.rule}`, textAlign: 'left' }}>
-        <div style={{ fontFamily: F.display, fontSize: 18, color: C.ink, fontWeight: 800, marginBottom: 6 }}>
-          {t('emailUsHeading', lang)}
-        </div>
-        <div style={{ fontSize: 13, color: C.inkSoft, lineHeight: 1.6, marginBottom: 16 }}>
-          {t('emailUsBody', lang)}
-        </div>
-        <form onSubmit={handleContactSubmit} style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
-          <label className="ump-form-label"><span>{t('contactNameLabel', lang)}</span><input className="ump-form-control"
-            value={contactName}
-            onChange={(e) => setContactName(e.target.value)}
-            placeholder={t('contactNamePlaceholder', lang)}
-            required
-            style={inputStyle}
-          /></label>
-          <label className="ump-form-label"><span>{t('contactEmailLabel', lang)}</span><input className="ump-form-control"
-            value={contactEmail}
-            onChange={(e) => setContactEmail(e.target.value)}
-            placeholder={t('contactEmailPlaceholder', lang)}
-            type="email"
-            required
-            style={inputStyle}
-          /></label>
-          <label className="ump-form-label"><span>{t('contactPhoneLabel', lang)}</span><input className="ump-form-control"
-            value={contactPhone}
-            onChange={(e) => setContactPhone(e.target.value)}
-            placeholder={t('contactPhonePlaceholder', lang)}
-            type="tel"
-            required
-            style={inputStyle}
-          /></label>
-          <label className="ump-form-label"><span>{t('contactOrderLabel', lang)}</span><input className="ump-form-control"
-            value={contactOrder}
-            onChange={(e) => setContactOrder(e.target.value)}
-            placeholder={t('contactOrderPlaceholder', lang)}
-            style={inputStyle}
-          /></label>
-          <label className="ump-form-label"><span>{t('contactMessageLabel', lang)}</span><textarea className="ump-form-control"
-            value={contactMessage}
-            onChange={(e) => setContactMessage(e.target.value)}
-            placeholder={t('contactMessagePlaceholder', lang)}
-            required
-            rows={4}
-            style={{ ...inputStyle, resize: 'vertical' }}
-          /></label>
-          <button
-            type="submit"
-            disabled={sendState === 'sending'}
-            style={{
-              padding: 12,
-              background: sendState === 'sending' ? C.disabledBg : C.ctaBg,
-              color: sendState === 'sending' ? C.disabledFg : C.onDarkGold,
-              fontSize: 12,
-              fontWeight: 800,
-              letterSpacing: 1.5,
-              textTransform: 'uppercase',
-              borderRadius: 8,
-              border: `1px solid ${sendState === 'sending' ? C.disabledBg : C.ctaBorder}`,
-              cursor: sendState === 'sending' ? 'default' : 'pointer',
-            }}
-          >
-            {sendState === 'sending' ? '…' : t('sendMessage', lang)}
-          </button>
-        </form>
-        {sendState === 'sent' && (
-          <div role="status" style={{ marginTop: 12, fontSize: 12.5, color: C.successText, textAlign: 'center' }}>
-            {t('contactMessageSent', lang)}
-          </div>
-        )}
-        {sendState === 'error' && (
-          <div role="alert" style={{ marginTop: 12, fontSize: 12.5, color: C.danger, textAlign: 'center' }}>
-            {t('contactMessageFailed', lang)}
-          </div>
-        )}
-      </div>
+      <ContactForm />
     </div>
   );
 }

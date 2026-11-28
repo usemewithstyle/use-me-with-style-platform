@@ -434,8 +434,8 @@ export const T: Record<string, Record<Lang, string>> = {
   returnsPolicyHeading: { pt: 'Política de trocas e devoluções', en: 'Returns & exchanges policy' },
   returnsPolicyLoading: { pt: 'A carregar política…', en: 'Loading policy…' },
   returnsPolicyUnavailable: {
-    pt: 'A política de trocas e devoluções está a ser atualizada. Envie qualquer pedido para support@usemewithstyle.shop.',
-    en: 'Our returns & exchanges policy is being updated. Email any request to support@usemewithstyle.shop.',
+    pt: 'A política de trocas e devoluções está a ser atualizada. Envie qualquer pedido para returns@usemewithstyle.shop.',
+    en: 'Our returns & exchanges policy is being updated. Email any request to returns@usemewithstyle.shop.',
   },
   businessHoursHeading: { pt: 'Horário de atendimento', en: 'Business hours' },
   shippingHeading: { pt: 'Entregas e envios', en: 'Shipping & delivery' },

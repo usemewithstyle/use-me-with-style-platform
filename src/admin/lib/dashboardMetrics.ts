@@ -1,12 +1,14 @@
 import type { ApiOrder } from '../../lib/api';
-import { isCountedOrder, isRecognizedRevenue } from './orderMetrics.ts';
+import { isCountedOrder, isRecognizedRevenue, orderFinancialBreakdown } from './orderMetrics.ts';
 
 export type MarketSummary = {
   orders: number;
   cancelled: number;
   paid: number;
-  revenue: number;
-  averageOrderValue: number;
+  merchandiseSales: number;
+  deliveryCollected: number;
+  customerPaid: number;
+  averageMerchandiseValue: number;
 };
 
 export function ordersInWindow<T extends Pick<ApiOrder, 'createdAt'>>(
@@ -27,13 +29,22 @@ export function summarizeMarket(
   const marketOrders = orders.filter((order) => order.market === market);
   const counted = marketOrders.filter(isCountedOrder);
   const paid = marketOrders.filter(isRecognizedRevenue);
-  const revenue = paid.reduce((sum, order) => sum + order.total, 0);
+  const finances = paid.reduce(
+    (summary, order) => {
+      const breakdown = orderFinancialBreakdown(order);
+      summary.merchandiseSales += breakdown.merchandise;
+      summary.deliveryCollected += breakdown.delivery;
+      summary.customerPaid += breakdown.customerPaid;
+      return summary;
+    },
+    { merchandiseSales: 0, deliveryCollected: 0, customerPaid: 0 },
+  );
   return {
     orders: counted.length,
     cancelled: marketOrders.filter((order) => order.status === 'cancelled').length,
     paid: paid.length,
-    revenue,
-    averageOrderValue: paid.length ? revenue / paid.length : 0,
+    ...finances,
+    averageMerchandiseValue: paid.length ? finances.merchandiseSales / paid.length : 0,
   };
 }
 

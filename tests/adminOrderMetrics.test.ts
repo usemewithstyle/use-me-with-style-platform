@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import {
   isCountedOrder,
   isRecognizedRevenue,
+  orderFinancialBreakdown,
   ordersOnLocalDay,
 } from '../src/admin/lib/orderMetrics.ts';
 import {
@@ -25,6 +26,24 @@ test('cancelled orders do not count as orders or recognized revenue', () => {
 test('revenue requires a paid non-cancelled order', () => {
   assert.equal(isRecognizedRevenue({ status: 'processing', paymentStatus: 'paid' }), true);
   assert.equal(isRecognizedRevenue({ status: 'processing', paymentStatus: 'pending' }), false);
+});
+
+test('order finances separate merchandise from delivery collected for the carrier', () => {
+  assert.deepEqual(orderFinancialBreakdown({ total: 22_000, shippingCost: 2_000 }), {
+    merchandise: 20_000,
+    delivery: 2_000,
+    customerPaid: 22_000,
+  });
+  assert.deepEqual(orderFinancialBreakdown({ total: 18_000, shippingCost: 0 }), {
+    merchandise: 18_000,
+    delivery: 0,
+    customerPaid: 18_000,
+  });
+  assert.deepEqual(orderFinancialBreakdown({ total: 1_000, shippingCost: 2_500 }), {
+    merchandise: 0,
+    delivery: 1_000,
+    customerPaid: 1_000,
+  });
 });
 
 test('today selection uses the administrator local calendar day', () => {
@@ -74,16 +93,18 @@ const baseOrder = {
 
 test('market summaries keep currencies separate and use paid orders for AOV', () => {
   const rows = [
-    baseOrder,
-    { ...baseOrder, id: '2', paymentStatus: 'pending', total: 99_000 },
+    { ...baseOrder, shippingCost: 2_500 },
+    { ...baseOrder, id: '2', paymentStatus: 'pending', shippingCost: 2_500, total: 99_000 },
     { ...baseOrder, id: '3', status: 'cancelled', paymentStatus: 'failed', total: 50_000 },
   ];
   assert.deepEqual(summarizeMarket(rows, 'AO'), {
     orders: 2,
     cancelled: 1,
     paid: 1,
-    revenue: 20_000,
-    averageOrderValue: 20_000,
+    merchandiseSales: 17_500,
+    deliveryCollected: 2_500,
+    customerPaid: 20_000,
+    averageMerchandiseValue: 17_500,
   });
 });
 

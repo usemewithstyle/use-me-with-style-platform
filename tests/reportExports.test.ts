@@ -40,9 +40,10 @@ test('customer export excludes cancelled orders and separates Kz from EUR spend'
 });
 
 test('dashboard summary creates independent AO and PT rows and inventory attention', () => {
-  const csv = dashboardSummaryCsv({ from: new Date('2026-08-01T00:00:00Z'), to: new Date('2026-08-31T23:59:59Z'), orders: [order(), order({ id: '2', market: 'PT', currency: 'EUR', total: 40 })], products: [product()] });
-  assert.match(csv, /AO,1,1,22000/);
-  assert.match(csv, /PT,1,1,40/);
+  const csv = dashboardSummaryCsv({ from: new Date('2026-08-01T00:00:00Z'), to: new Date('2026-08-31T23:59:59Z'), orders: [order(), order({ id: '2', market: 'PT', currency: 'EUR', shippingCost: 5, total: 40 })], products: [product()] });
+  assert.match(csv, /Merchandise sales,Delivery collected,Customer paid total,Average merchandise value/);
+  assert.match(csv, /AO,1,1,20000,2000,22000,20000/);
+  assert.match(csv, /PT,1,1,35,5,40,35/);
 });
 
 test('all four admin surfaces expose phase-one exports and a phase-two roadmap note', () => {

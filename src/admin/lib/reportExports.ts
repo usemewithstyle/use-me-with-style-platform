@@ -1,5 +1,5 @@
 import type { ApiCustomer, ApiOrder, ApiProduct, ApiReturn } from '../../lib/api.ts';
-import { isCountedOrder, isRecognizedRevenue } from './orderMetrics.ts';
+import { isCountedOrder, isRecognizedRevenue, orderFinancialBreakdown } from './orderMetrics.ts';
 
 function populated<T extends object>(value: T | string | number | null | undefined): T | null {
   return value && typeof value === 'object' ? value : null;
@@ -144,9 +144,16 @@ export function dashboardSummaryCsv({ from, to, orders, products }: DashboardRep
     const marketOrders = orders.filter((order) => order.market === market);
     const valid = marketOrders.filter(isCountedOrder);
     const paid = marketOrders.filter(isRecognizedRevenue);
-    const revenue = paid.reduce((sum, order) => sum + order.total, 0);
+    const finances = paid.reduce((summary, order) => {
+      const breakdown = orderFinancialBreakdown(order);
+      summary.merchandise += breakdown.merchandise;
+      summary.delivery += breakdown.delivery;
+      summary.customerPaid += breakdown.customerPaid;
+      return summary;
+    }, { merchandise: 0, delivery: 0, customerPaid: 0 });
     rows.push([
-      market, valid.length, paid.length, revenue, paid.length ? revenue / paid.length : 0,
+      market, valid.length, paid.length, finances.merchandise, finances.delivery, finances.customerPaid,
+      paid.length ? finances.merchandise / paid.length : 0,
       marketOrders.filter((order) => order.status === 'cancelled').length,
       marketOrders.filter((order) => order.paymentStatus === 'failed').length,
       marketOrders.filter((order) => order.status === 'processing').length,
@@ -158,7 +165,7 @@ export function dashboardSummaryCsv({ from, to, orders, products }: DashboardRep
     ]);
   }
   return csvDocument([
-    'Market', 'Valid orders', 'Paid orders', 'Recognized revenue', 'Average order value', 'Cancelled',
+    'Market', 'Valid orders', 'Paid orders', 'Merchandise sales', 'Delivery collected', 'Customer paid total', 'Average merchandise value', 'Cancelled',
     'Failed payments', 'Processing', 'Shipped', 'Delivered', 'Low-stock products', 'Out-of-stock products',
     'Period start', 'Period end',
   ], rows);
@@ -191,15 +198,23 @@ export async function buildDashboardPdf({ from, to, orders, products }: Dashboar
     const marketOrders = orders.filter((order) => order.market === market);
     const valid = marketOrders.filter(isCountedOrder);
     const paid = marketOrders.filter(isRecognizedRevenue);
-    const revenue = paid.reduce((sum, order) => sum + order.total, 0);
+    const finances = paid.reduce((summary, order) => {
+      const breakdown = orderFinancialBreakdown(order);
+      summary.merchandise += breakdown.merchandise;
+      summary.delivery += breakdown.delivery;
+      summary.customerPaid += breakdown.customerPaid;
+      return summary;
+    }, { merchandise: 0, delivery: 0, customerPaid: 0 });
     doc.setFont('helvetica', 'bold');
     doc.setFontSize(15);
     doc.text(market === 'AO' ? 'Angola' : 'Portugal', 16, y);
     y += 9;
     const metrics: [string, string][] = [
       ['Valid orders', String(valid.length)], ['Paid orders', String(paid.length)],
-      ['Recognized revenue', `${revenue.toLocaleString('en-US')} ${currency}`],
-      ['Average order value', `${(paid.length ? revenue / paid.length : 0).toLocaleString('en-US', { maximumFractionDigits: 2 })} ${currency}`],
+      ['Merchandise sales', `${finances.merchandise.toLocaleString('en-US')} ${currency}`],
+      ['Delivery collected', `${finances.delivery.toLocaleString('en-US')} ${currency}`],
+      ['Customer paid total', `${finances.customerPaid.toLocaleString('en-US')} ${currency}`],
+      ['Average merchandise value', `${(paid.length ? finances.merchandise / paid.length : 0).toLocaleString('en-US', { maximumFractionDigits: 2 })} ${currency}`],
       ['Cancelled', String(marketOrders.filter((order) => order.status === 'cancelled').length)],
       ['Processing / Shipped / Delivered', `${marketOrders.filter((o) => o.status === 'processing').length} / ${marketOrders.filter((o) => o.status === 'shipped').length} / ${marketOrders.filter((o) => o.status === 'delivered').length}`],
     ];
@@ -207,18 +222,18 @@ export async function buildDashboardPdf({ from, to, orders, products }: Dashboar
       const col = index % 2;
       const row = Math.floor(index / 2);
       const x = 16 + col * 92;
-      const boxY = y + row * 19;
+      const boxY = y + row * 16;
       doc.setFillColor(249, 245, 237);
-      doc.roundedRect(x, boxY, 84, 15, 2, 2, 'F');
-      doc.setFontSize(7.5);
+      doc.roundedRect(x, boxY, 84, 13, 2, 2, 'F');
+      doc.setFontSize(7);
       doc.setTextColor(116, 99, 61);
       doc.setFont('helvetica', 'bold');
-      doc.text(label.toUpperCase(), x + 4, boxY + 5);
+      doc.text(label.toUpperCase(), x + 4, boxY + 4.5);
       doc.setTextColor(32, 29, 25);
-      doc.setFontSize(10.5);
-      doc.text(value, x + 4, boxY + 11);
+      doc.setFontSize(9.5);
+      doc.text(value, x + 4, boxY + 10);
     });
-    y += 65;
+    y += 68;
   }
 
   const low = products.filter(reportProductIsLowStock);

@@ -8,7 +8,7 @@ import { Badge, orderStatusBadgeProps } from '../components/Badge';
 import { t, type Lang } from '../i18n';
 import { deliveryMethodLabel, paymentMethodLabel } from '../lib/orderLabels';
 import { dashboardSummaryCsv, downloadDashboardPdf, downloadText, reportFilename } from '../lib/reportExports';
-import { isCountedOrder, isRecognizedRevenue, ordersOnLocalDay } from '../lib/orderMetrics';
+import { isCountedOrder, isRecognizedRevenue, orderFinancialBreakdown, ordersOnLocalDay } from '../lib/orderMetrics';
 import { formatOrderDateTime } from '../lib/orderDateRange';
 import {
   ordersInWindow,
@@ -52,8 +52,17 @@ export function Dashboard() {
   const todayAO = todayOrders.filter((o) => o.market === 'AO').length;
   const todayPT = todayOrders.filter((o) => o.market === 'PT').length;
   const paidTodayOrders = allTodayOrders.filter(isRecognizedRevenue);
-  const revenueTodayKz = paidTodayOrders.filter((o) => o.currency === 'Kz').reduce((s, o) => s + o.total, 0);
-  const revenueTodayEur = paidTodayOrders.filter((o) => o.currency === 'EUR').reduce((s, o) => s + o.total, 0);
+  const todayFinances = (currency: ApiOrder['currency']) => paidTodayOrders
+    .filter((order) => order.currency === currency)
+    .reduce((summary, order) => {
+      const breakdown = orderFinancialBreakdown(order);
+      summary.merchandise += breakdown.merchandise;
+      summary.delivery += breakdown.delivery;
+      summary.customerPaid += breakdown.customerPaid;
+      return summary;
+    }, { merchandise: 0, delivery: 0, customerPaid: 0 });
+  const todayKz = todayFinances('Kz');
+  const todayEur = todayFinances('EUR');
   // Was status === 'payment_review' only (2026-07-31 follow-up report:
   // notifications and this "needs confirmation" metric were both missing
   // the common case -- a fresh order sits at status 'new', not
@@ -107,8 +116,8 @@ export function Dashboard() {
         return c >= startMs && c <= endMs && isCountedOrder(o);
       });
       const paidBucketOrders = bucketOrders.filter(isRecognizedRevenue);
-      const kzRevenue = paidBucketOrders.filter((o) => o.currency === 'Kz').reduce((s, o) => s + o.total, 0);
-      const eurRevenue = paidBucketOrders.filter((o) => o.currency === 'EUR').reduce((s, o) => s + o.total, 0);
+      const kzRevenue = paidBucketOrders.filter((o) => o.currency === 'Kz').reduce((s, o) => s + orderFinancialBreakdown(o).merchandise, 0);
+      const eurRevenue = paidBucketOrders.filter((o) => o.currency === 'EUR').reduce((s, o) => s + orderFinancialBreakdown(o).merchandise, 0);
       const aoCount = bucketOrders.filter((o) => o.market === 'AO').length;
       const ptCount = bucketOrders.filter((o) => o.market === 'PT').length;
       const label = size === 1 ? DAY_LABELS[start.getDay()] : `${start.getDate()}/${start.getMonth() + 1}–${end.getDate()}/${end.getMonth() + 1}`;
@@ -151,8 +160,8 @@ export function Dashboard() {
       pt: withPct.reduce((s, b) => s + b.ptCount, 0),
     };
     const prevTotals = {
-      kz: prevOrders.filter((o) => o.currency === 'Kz' && isRecognizedRevenue(o)).reduce((s, o) => s + o.total, 0),
-      eur: prevOrders.filter((o) => o.currency === 'EUR' && isRecognizedRevenue(o)).reduce((s, o) => s + o.total, 0),
+      kz: prevOrders.filter((o) => o.currency === 'Kz' && isRecognizedRevenue(o)).reduce((s, o) => s + orderFinancialBreakdown(o).merchandise, 0),
+      eur: prevOrders.filter((o) => o.currency === 'EUR' && isRecognizedRevenue(o)).reduce((s, o) => s + orderFinancialBreakdown(o).merchandise, 0),
       ao: prevOrders.filter((o) => o.market === 'AO').length,
       pt: prevOrders.filter((o) => o.market === 'PT').length,
     };
@@ -332,7 +341,8 @@ export function Dashboard() {
 
       <div style={{ padding: '20px 28px 0', display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(160px, 1fr))', gap: 12 }} className="ump-admin-metric-grid">
         <Metric linkLabel={t('viewDetailsAction', lang)} to={`/admin/encomendas?from=${todayISO}&to=${todayISO}&context=orders`} label={t('ordersToday', lang)} value={String(todayOrders.length)} sub={`${todayAO} ${t('angolaOption', lang)}, ${todayPT} ${t('portugalOption', lang)}`} />
-        <Metric linkLabel={t('viewDetailsAction', lang)} to={`/admin/encomendas?from=${todayISO}&to=${todayISO}&context=revenue`} label={t('revenueToday', lang)} value={`${revenueTodayKz.toLocaleString('en-US')} Kz`} sub={t('paidRevenueNote', lang, { amount: revenueTodayEur.toFixed(0) })} />
+        <Metric linkLabel={t('viewDetailsAction', lang)} to={`/admin/encomendas?from=${todayISO}&to=${todayISO}&context=revenue`} label={t('revenueToday', lang)} value={`${todayKz.merchandise.toLocaleString('en-US')} Kz`} sub={t('paidRevenueNote', lang, { amount: todayEur.merchandise.toFixed(0) })} />
+        <Metric linkLabel={t('viewDetailsAction', lang)} to={`/admin/encomendas?from=${todayISO}&to=${todayISO}&context=revenue`} label={t('deliveryCollectedToday', lang)} value={`${todayKz.delivery.toLocaleString('en-US')} Kz`} sub={t('carrierDeliveryNote', lang, { amount: todayEur.delivery.toFixed(0) })} />
         <Metric linkLabel={t('viewDetailsAction', lang)} to={`/admin/encomendas?from=${todayISO}&to=${todayISO}&status=cancelled`} label={t('cancelledToday', lang)} value={String(cancelledToday)} sub={t('excludedFromMetrics', lang)} tone={cancelledToday > 0 ? 'red' : undefined} />
         {/* Was labelled with the 'statusPaymentReview' status name -- now
             that reviewCount also counts 'new' orders, that label would
@@ -727,9 +737,11 @@ function MarketPerformanceCard({
         <div style={{ padding: '5px 8px', borderRadius: 999, background: C.subtleBg, color: C.inkSoft, fontSize: 9, fontWeight: 900 }}>{currency}</div>
       </div>
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: 10, marginTop: 14 }}>
-        <MiniMetric label={t('recognizedRevenue', lang)} value={currency === 'EUR' ? `€${summary.revenue.toLocaleString('en-US')}` : `${summary.revenue.toLocaleString('en-US')} Kz`} detail={comparisonText(summary.revenue, previous.revenue, lang)} />
+        <MiniMetric label={t('recognizedRevenue', lang)} value={currency === 'EUR' ? `€${summary.merchandiseSales.toLocaleString('en-US')}` : `${summary.merchandiseSales.toLocaleString('en-US')} Kz`} detail={comparisonText(summary.merchandiseSales, previous.merchandiseSales, lang)} />
+        <MiniMetric label={t('deliveryCollected', lang)} value={currency === 'EUR' ? `€${summary.deliveryCollected.toLocaleString('en-US')}` : `${summary.deliveryCollected.toLocaleString('en-US')} Kz`} />
+        <MiniMetric label={t('customerPaidTotal', lang)} value={currency === 'EUR' ? `€${summary.customerPaid.toLocaleString('en-US')}` : `${summary.customerPaid.toLocaleString('en-US')} Kz`} />
         <MiniMetric label={t('validOrders', lang)} value={String(summary.orders)} detail={comparisonText(summary.orders, previous.orders, lang)} />
-        <MiniMetric label={t('averageOrderValue', lang)} value={currency === 'EUR' ? `€${Math.round(summary.averageOrderValue).toLocaleString('en-US')}` : `${Math.round(summary.averageOrderValue).toLocaleString('en-US')} Kz`} />
+        <MiniMetric label={t('averageOrderValue', lang)} value={currency === 'EUR' ? `€${Math.round(summary.averageMerchandiseValue).toLocaleString('en-US')}` : `${Math.round(summary.averageMerchandiseValue).toLocaleString('en-US')} Kz`} />
         <MiniMetric label={t('cancelledLabel', lang)} value={String(summary.cancelled)} tone={summary.cancelled ? 'red' : undefined} />
       </div>
     </Link>

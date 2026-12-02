@@ -10,6 +10,24 @@ export function isRecognizedRevenue(
   return isCountedOrder(order) && order.paymentStatus === 'paid';
 }
 
+export type OrderFinancialBreakdown = {
+  merchandise: number;
+  delivery: number;
+  customerPaid: number;
+};
+
+export function orderFinancialBreakdown(
+  order: Pick<ApiOrder, 'total' | 'shippingCost'>,
+): OrderFinancialBreakdown {
+  const customerPaid = Math.max(0, Number(order.total) || 0);
+  const delivery = Math.min(customerPaid, Math.max(0, Number(order.shippingCost) || 0));
+  return {
+    merchandise: Math.max(0, customerPaid - delivery),
+    delivery,
+    customerPaid,
+  };
+}
+
 export function ordersOnLocalDay<T extends Pick<ApiOrder, 'createdAt'>>(
   orders: T[],
   day: Date,
